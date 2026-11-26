@@ -2,7 +2,7 @@
 
 Native iPad check-in kiosk for Southwind Labs' 2026 holiday party. Three guest inputs (first name, spoken fact, selfie), one collectible full-colour character card, automatically queued for the Canon SELPHY CP1500. Designed for ~60 guests. No server, database engine, accounts, external Swift packages, or studio UI.
 
-**Status:** first implementation, not a device-tested release. The portable shared Swift package was built and tested under Swift 6.2.1 on Linux. The iPad sources were syntax-parsed and the Xcode project/plist validated. Xcode, Apple frameworks, signing, live API calls, Core Graphics output, native camera/speech, and physical AirPrint were not executable in the build environment. Treat the hardware checklist below as release gates. Astra was not available as a callable reviewer; the design decisions in this project were made directly.
+**Status:** not yet event-ready. Verified with Xcode 27.2 and Swift 6.4.2 on macOS: 18 core tests, three signed iPad simulator UI tests, an unsigned Release build for iPad, and offline JPEG/PDF rendering. No physical iPad, printer or API key was available. Device signing needs a development team. See [VALIDATION.md](VALIDATION.md) for evidence and remaining release gates. Astra reviewed the visual design; its recommendations informed the immediate reset, clearer typed fallback and card typography.
 
 ## 1. Start with the debug harness (Mac)
 
@@ -34,7 +34,11 @@ swift run alter-ego generate \
   --quality medium
 ```
 
-The harness outputs `concept.json`, `prompt.txt`, `avatar.jpg`, `card.jpg`, `card.pdf`, and `metrics.json` with model selections and elapsed time per stage. It also stores the input selfie in the selected output folder for debugging; delete personal fixtures and outputs after use. `--resume` reuses saved concept/artwork checkpoints, **so use a fresh output directory when comparing models/prompts**. `--text-model`, `--image-model`, `--quality`, `--prompt-file`, and `--number` are optional. Model defaults live in `Models.swift`. The app and harness compile the same core source files.
+The harness outputs `concept.json`, `prompt.txt`, `avatar.jpg`, `card.jpg`, `card.pdf`, and `metrics.json` with model selections and elapsed time per stage. Live requests also save `concept-usage.json` and `image-usage.json` with provider token counts and response metadata, not image payloads or credentials. These usage records are per saved stage, not a complete history of paid attempts. Cached stages make no new requests.
+
+It also stores the input selfie in the selected output folder for debugging; delete personal fixtures and outputs after use. `--resume` reuses saved concept/artwork checkpoints, **so use a fresh output directory when comparing models/prompts or guest inputs**. `run-mode.json` prevents mixing demo and live artifacts. Legacy folders without this marker can still be rendered, but cannot be resumed. `--text-model`, `--image-model`, `--quality`, `--prompt-file`, and `--number` are optional. Model defaults live in `Models.swift`. The app links the local `AlterEgoCore` package used by the harness.
+
+Use `concept` instead of `generate` to stop after text inference; it does not require `--selfie`. Use `portrait` to stop after artwork generation. To continue either stage, use the same inputs and output directory with `--resume` (and `--demo` if the first stage was a demo).
 
 To change a title or test template revisions without making another API request:
 
@@ -73,14 +77,17 @@ SwiftUI kiosk → local job directory → JobManager (@MainActor)
                                       └─ serial AirPrint submission
 ```
 
-No generic workflow engine: one main-actor manager is the source of truth for state; the core performs async inference, deterministic rendering and atomic filesystem writes. A generation result is printed in completion order, not arrival order. The printer's own queue manages physical spooling. The app does **not** assume API completion proves the card physically emerged. Guest UI resets after a five-second receipt or immediately via Next guest. Guests collect cards separately.
+No generic workflow engine: one main-actor manager is the source of truth for state; each job's pipeline actor performs async inference, deterministic rendering and atomic artifact writes away from the UI actor. A generation result is printed in completion order, not arrival order. The printer's own queue manages physical spooling. The app does **not** assume API completion proves the card physically emerged. Guest UI resets immediately after the local submission is saved. A nonblocking message confirms receipt without showing the previous guest's name. Guests collect cards separately.
+
+Front-camera capture uses AVFoundation, with session configuration and capture on a dedicated serial queue. UIKit's direct-print API displays a system progress indicator; it is not a silent printing API. Verify its effect on successive guest intake on the actual iPad and printer.
 
 Each guest gets a UUID directory under the app's Application Support/AlterEgoJobs: atomic `job.json`, input `selfie.jpg` while needed, `concept.json`, `prompt.txt`, `avatar.jpg`, `card.jpg`, `card.pdf`, `metrics.json`. The original selfie is removed once generation successfully commits; cancelled queued/failed jobs also remove their selfie. Failed jobs retain input/checkpoints for manual retry. Audio is processed by Apple's on-device recognizer and not stored as a file. Generated portraits, spoken fact text and cards remain local until the app/job data is removed. The job directory is excluded from device backup on a best-effort basis. Clear job data after the event by deleting the app (not offloading) after exporting cards you intend to keep; explicitly remove the Keychain key first. Cloud-provider retention is governed by provider terms, not local deletion.
 
 ### Recovery rules
 
 - Generation interrupted before rendering: fail the job and allow manual retry, reusing persisted concept/artwork. No automatic duplicate paid requests.
-- Generation interrupted after card creation: recover as ready and queue printing.
+- Generation interrupted after valid card creation: recover as ready and queue its first print. A corrupt card does not cause deletion of the selfie.
+- Restoring a missing card preserves its previous print state. Submitted, confirmed, cancelled and uncertain prints are not automatically repeated.
 - Print interrupted or error: pause automatic printing and mark `needsReview`. Physically inspect the printer before requeueing. Successful UIKit completion is labeled `submitted`; operator can mark `printed`.
 - Failed generation: retry from settings. No unlimited auto-retries. The app has a persistent 90-generation-attempt ceiling; this is a request-count guardrail, not a dollar cap. A corrupted job manifest or persistent storage failure stops new jobs to prevent accidental duplicate side effects.
 - Multiple guests can continue checking in if printing is paused or unavailable. Internet/API failures create failed generation records to retry after recovery. Reprint never calls the AI APIs.
@@ -91,20 +98,9 @@ The CP1500 does not officially support direct USB printing from an iPad. Bring a
 
 ## 5. Acceptance checklist
 
-Before the party:
+Complete the eight [physical acceptance gates in VALIDATION.md](VALIDATION.md#remaining-physical-acceptance-gates) before the party. They cover signing, camera/speech, live inference, print quality, sustained intake, interruptions and USB fallback. Simulator tests do not satisfy these gates.
 
-- [ ] Build iPad target and launch on actual iPad (not just simulator).
-- [ ] Check microphone permissions and on-device recognition in a noisy room; typed fallback works.
-- [ ] Verify front-camera framing and retake, plus accurate recognizable portraits for 5–10 diverse consenting test selfies.
-- [ ] Compare Flare medium/high quality and Sunburst on the same fixture using separate output directories. Measure latency, likeness, creativity, and consistency. Select final config.
-- [ ] Print calibration image and one real card. Verify crop, orientation, readability, lanyard fit and colour.
-- [ ] Submit at least 8 guest jobs rapidly; verify no extra UI dialogs block intake and only one AirPrint submission is active.
-- [ ] Unplug printer or run out of paper while a job is pending; confirm queue pauses or OS reports its state, manually reconcile and resume.
-- [ ] Disable internet, check in a guest, reconnect and retry. Verify no duplicate artwork calls on print retry.
-- [ ] Force-quit during generation and during print; reopen. Confirm checkpoint recovery and interrupted-print review.
-- [ ] Test USB export/reconciliation with actual printer and Mac.
-- [ ] Confirm venue SSID credentials, no client isolation, 2.4 GHz compatibility, internet uplink, and printer discovery.
-- [ ] Bring RP-108 supplies, lanyards, iPad charger/stand, printer power/cable, and Mac fallback. Revoke event key and clear raw/retained guest data after the party.
+Bring RP-108 supplies, lanyards, iPad charger/stand, printer power/cable and the Mac fallback. Revoke the event key and clear retained guest data after the party.
 
 ## References
 
