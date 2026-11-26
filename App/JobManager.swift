@@ -126,7 +126,7 @@ import UIKit
             job.generation = .failed; job.generationError = error
             _ = update(job)
         } else {
-            job.generation = .ready; job.readyAt = Date(); job.printQueuedAt = job.readyAt; job.printing = .queued
+            job.generation = .ready; job.readyAt = Date(); job.printQueuedAt = job.readyAt; job.queueInitialPrint()
             if update(job), let store { try? FileManager.default.removeItem(at: store.file(id, "selfie.jpg")) }
         }
         pump()

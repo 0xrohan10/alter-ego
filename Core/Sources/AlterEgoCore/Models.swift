@@ -28,15 +28,19 @@ public struct GuestJob: Codable, Identifiable, Sendable, Equatable {
     }
     public mutating func recover(cardExists: Bool) {
         if generation == .generating {
-            if cardExists { generation = .ready; printing = .queued; readyAt = readyAt ?? Date(); printQueuedAt = printQueuedAt ?? readyAt }
+            if cardExists { generation = .ready; queueInitialPrint(); readyAt = readyAt ?? Date(); printQueuedAt = printQueuedAt ?? readyAt }
             else { generation = .failed; generationError = "Interrupted. Retry to resume from saved artifacts." }
         }
         if printing == .submitting {
             printing = .needsReview; printError = "Interrupted print; check the printer before reprinting."
         }
         if generation == .ready && !cardExists {
-            generation = .failed; printing = .waiting; generationError = "Card file missing. Retry generation."
+            generation = .failed; generationError = "Card file missing. Retry generation to restore it; previous print status is retained."
         }
+    }
+    public mutating func queueInitialPrint() {
+        // Restoring a missing card must not repeat a submitted, cancelled or confirmed print.
+        if printing == .waiting { printing = .queued }
     }
 }
 
