@@ -8,7 +8,7 @@ import UIKit
         WindowGroup {
             CheckInView(manager: manager)
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true; manager.setForeground(scenePhase == .active) }
-                .onChange(of: scenePhase) { phase in manager.setForeground(phase == .active) }
+                .onChange(of: scenePhase) { _, phase in manager.setForeground(phase == .active) }
         }
     }
 }

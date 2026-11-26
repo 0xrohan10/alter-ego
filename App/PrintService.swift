@@ -1,12 +1,14 @@
 import Foundation
 import UIKit
+import AlterEgoCore
 
-@MainActor final class PrintService: NSObject, UIPrintInteractionControllerDelegate {
+@MainActor final class PrintService: NSObject, UIPrintInteractionControllerDelegate, UIPrinterPickerControllerDelegate {
     private var picker: UIPrinterPickerController?
     private var busy = false
 
     func choose(current: URL?, completion: @escaping (Result<UIPrinter?, Error>) -> Void) {
         let picker = UIPrinterPickerController(initiallySelectedPrinter: current.map { UIPrinter(url: $0) })
+        picker.delegate = self
         self.picker = picker
         if !picker.present(animated: true, completionHandler: { [weak self] controller, selected, error in
             self?.picker = nil
@@ -16,6 +18,12 @@ import UIKit
             self.picker = nil
             completion(.failure(AlterEgoError.invalid("Unable to open the printer picker.")))
         }
+    }
+    func printerPickerControllerParentViewController(_ printerPickerController: UIPrinterPickerController) -> UIViewController? {
+        var controller = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+        while let presented = controller?.presentedViewController { controller = presented }
+        return controller
     }
 
     func submit(card: URL, printerURL: URL, name: String, completion: @escaping (Result<Void, Error>) -> Void) {

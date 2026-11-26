@@ -12,7 +12,8 @@ import UIKit
     @State private var cameraOpen = false
     @State private var cameraError: String?
     @State private var settingsOpen = false
-    @State private var receipt: GuestJob?
+    @State private var submissionNotice = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var submitError: String?
     @State private var selectedPhoto: PhotosPickerItem?
     @FocusState private var nameFocused: Bool
@@ -27,12 +28,11 @@ import UIKit
                 masthead.padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 14)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        if receipt == nil { KioskStepIndicator(step: step).padding(.bottom, 10) }
+                        KioskStepIndicator(step: step).padding(.bottom, 10)
                         switch step {
                         case 0: nameStep
                         case 1: factStep
-                        case 2: selfieStep
-                        default: confirmationStep
+                        default: selfieStep
                         }
                     }
                     .frame(maxWidth: 630, alignment: .leading)
@@ -51,15 +51,18 @@ import UIKit
                 if let image { photo = image; cameraError = nil }
             }.ignoresSafeArea()
         }
-        .onChange(of: selectedPhoto) { item in
+        .onChange(of: selectedPhoto) { _, item in
             guard let item else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { photo = image; cameraError = nil }
+                let data = try? await item.loadTransferable(type: Data.self)
+                guard selectedPhoto == item else { return }
+                if let data, let image = UIImage(data: data) { photo = image; cameraError = nil }
                 else { cameraError = "Could not load the photo." }
             }
         }
-        .onChange(of: name) { value in if value.count > 40 { name = String(value.prefix(40)) } }
-        .onChange(of: speech.transcript) { value in if value.count > 600 { speech.transcript = String(value.prefix(600)) } }
+        .onChange(of: name) { _, value in if !value.isEmpty { submissionNotice = false }; if value.count > 40 { name = String(value.prefix(40)) } }
+        .onChange(of: speech.transcript) { _, value in if value.count > 600 { speech.transcript = String(value.prefix(600)) } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { speech.cancel() } }
     }
     private var masthead: some View {
         HStack(alignment: .center) {
@@ -74,7 +77,7 @@ import UIKit
                 }
             }
             Spacer()
-            Button { speech.stop(); settingsOpen = true } label: {
+            Button { speech.cancel(); settingsOpen = true } label: {
                 Image(systemName: "gearshape").font(.system(size: 23, weight: .regular))
                     .frame(width: 48, height: 48).foregroundStyle(Theme.muted)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
@@ -90,6 +93,10 @@ import UIKit
     }
     private var nameStep: some View {
         VStack(alignment: .leading, spacing: 24) {
+            if submissionNotice {
+                Label("Card request received. Collect it at the collection station.", systemImage: "checkmark.circle")
+                    .font(.body).foregroundStyle(Theme.brass).accessibilityAddTraits(.updatesFrequently)
+            }
             heading("A ONE-NIGHT CHARACTER COLLECTION", "Meet your\nalter ego.", "A selfie, one fact, and a little creative magic. Leave with a character card made just for you.")
             VStack(alignment: .leading, spacing: 10) {
                 Text("FIRST NAME").font(.system(size: 12, weight: .semibold, design: .monospaced)).tracking(2).foregroundStyle(Theme.brass)
@@ -128,7 +135,7 @@ import UIKit
                 Spacer(minLength: 0)
             }.padding(20).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
             VStack(alignment: .leading, spacing: 9) {
-                Text("YOUR FACT · EDIT IF NEEDED").font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(1.8).foregroundStyle(Theme.brass)
+                Text("Or type your fact").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.brass)
                 TextField("I collect mechanical watches…", text: $speech.transcript, axis: .vertical)
                     .font(.system(size: 21)).lineLimit(2...4).focused($factFocused).disabled(speech.isRecording || speech.isFinishing || speech.isPreparing)
                     .padding(16).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
@@ -159,20 +166,16 @@ import UIKit
                     }
                 }.frame(height: 270).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
             }.buttonStyle(.plain)
-            if !UIImagePickerController.isSourceTypeAvailable(.camera) { PhotosPicker(selection: $selectedPhoto, matching: .images) { Label("Choose a test photo", systemImage: "photo") }.foregroundStyle(Theme.brass) }
+            #if targetEnvironment(simulator)
+            PhotosPicker(selection: $selectedPhoto, matching: .images) { Label("Choose a test photo", systemImage: "photo") }.foregroundStyle(Theme.brass)
+            #endif
             if let cameraError { Text(cameraError).font(.subheadline).foregroundStyle(Theme.brass) }
             if let submitError { Text(submitError).font(.subheadline).foregroundStyle(Theme.brass) }
             Button { submit() } label: { HStack { Spacer(); Text("Create my alter ego"); Spacer(); Image(systemName: "sparkles") } }
                 .buttonStyle(PrimaryButtonStyle()).disabled(photo == nil || !manager.canSubmit)
+            Text("You're done after this. Collect your card at the collection station when it's ready.")
+                .font(.body).foregroundStyle(Theme.muted)
             backButton { step = 1 }
-        }
-    }
-    private var confirmationStep: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            Image(systemName: "checkmark.seal").font(.system(size: 68, weight: .ultraLight)).foregroundStyle(Theme.brass).padding(.bottom, 8)
-            heading("CREW NO. \(String(format: "%03d", receipt?.number ?? 0)) · ACCEPTED", "You're in,\n\(receipt?.name ?? "crew member").", "Grab a drink. Your character card will be waiting at the collection station when it's ready.")
-            Button { reset() } label: { HStack { Spacer(); Text("Next guest"); Spacer(); Image(systemName: "arrow.right") } }.buttonStyle(PrimaryButtonStyle())
-            Text("Returning to the welcome screen automatically.").font(.subheadline).foregroundStyle(Theme.muted)
         }
     }
     private func backButton(_ action: @escaping () -> Void) -> some View {
@@ -187,7 +190,7 @@ import UIKit
         }.foregroundStyle(Theme.muted)
     }
     private func openCamera() {
-        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { cameraError = "Camera unavailable. Choose a test photo below."; return }
+        guard AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil else { cameraError = "Front camera unavailable. Check this iPad's camera."; return }
         Task {
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             if granted { cameraError = nil; cameraOpen = true }
@@ -197,13 +200,9 @@ import UIKit
     private func submit() {
         guard let photo, let data = CameraView.jpeg(photo) else { submitError = "Please take another photo."; return }
         do {
-            let job = try manager.add(name: cleanName, fact: cleanFact, selfie: data)
-            receipt = job; self.photo = nil; speech.reset(); name = ""; submitError = nil; step = 3
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                if receipt?.id == job.id { reset() }
-            }
+            _ = try manager.add(name: cleanName, fact: cleanFact, selfie: data)
+            reset(); submissionNotice = true
         } catch { submitError = error.localizedDescription }
     }
-    private func reset() { speech.reset(); name = ""; photo = nil; receipt = nil; selectedPhoto = nil; submitError = nil; cameraError = nil; step = 0 }
+    private func reset() { speech.reset(); name = ""; photo = nil; selectedPhoto = nil; submitError = nil; cameraError = nil; step = 0 }
 }

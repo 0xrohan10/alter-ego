@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AlterEgoCore
 
 @MainActor struct SettingsSheet: View {
     @ObservedObject var manager: JobManager
@@ -8,6 +9,7 @@ import UIKit
     @State private var share: ExportBatch?
     @State private var preview: CardPreview?
     @State private var confirmRemove = false
+    @State private var reprintJob: GuestJob?
     var body: some View {
         NavigationStack {
             List {
@@ -39,6 +41,9 @@ import UIKit
             .navigationTitle("Settings & jobs")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { key = ""; dismiss() } } }
             .confirmationDialog("Remove the stored API key?", isPresented: $confirmRemove, titleVisibility: .visible) { Button("Remove key", role: .destructive) { manager.removeKey() } }
+            .confirmationDialog("Print another copy?", isPresented: Binding(get: { reprintJob != nil }, set: { if !$0 { reprintJob = nil } }), titleVisibility: .visible) {
+                if let job = reprintJob { Button("Queue card #\(job.number)") { manager.reprint(job.id); reprintJob = nil } }
+            } message: { Text("Check the collection station and printer first. A previous submission might already have printed.") }
             .sheet(item: $share) { batch in ActivityView(items: batch.urls) }
             .sheet(item: $preview) { card in
                 NavigationStack {
@@ -63,7 +68,7 @@ import UIKit
                 if job.generation == .ready {
                     Button("Preview card", systemImage: "photo") { if let url = manager.cardURL(job.id) { preview = CardPreview(url: url) } }
                     if job.printing != .submitting {
-                        if job.printing != .queued { Button("Queue reprint", systemImage: "printer") { manager.reprint(job.id) } }
+                        if job.printing != .queued { Button("Queue reprint", systemImage: "printer") { reprintJob = job } }
                         if job.printing != .printed { Button("Mark physically printed", systemImage: "checkmark") { manager.markPrinted(job.id) } }
                         if job.printing == .queued { Button(role: .destructive) { manager.cancelPrint(job.id) } label: { Label("Cancel print", systemImage: "xmark") } }
                     }

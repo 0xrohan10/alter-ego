@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import AlterEgoCore
 
 @MainActor final class JobManager: ObservableObject {
     @Published private(set) var jobs: [GuestJob] = []

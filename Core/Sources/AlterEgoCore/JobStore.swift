@@ -31,7 +31,7 @@ public struct JobStore: Sendable {
                 var job = try JSONDecoder().decode(GuestJob.self, from: Data(contentsOf: file(id, "job.json")))
                 guard job.id == id else { throw AlterEgoError.invalid("Job ID mismatch") }
                 let previous = job
-                job.recover(cardExists: FileManager.default.fileExists(atPath: file(id, "card.jpg").path))
+                job.recover(cardExists: CardRenderer.isValidCard(at: file(id, "card.jpg")))
                 if job != previous { try save(job) }
                 if job.generation == .ready { try? FileManager.default.removeItem(at: file(id, "selfie.jpg")) }
                 jobs.append(job)

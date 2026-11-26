@@ -10,6 +10,15 @@ public enum CardRenderer {
     public static let height = 1776
     public static let widthMM = 100.0
     public static let heightMM = 148.0
+    public static func isValidCard(at url: URL) -> Bool {
+        #if canImport(CoreGraphics) && canImport(ImageIO)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return false }
+        return image.width == width && image.height == height
+        #else
+        return false
+        #endif
+    }
 
     public static func render(name: String, title: String, number: Int, artwork: Data, directory: URL) throws {
         #if canImport(CoreGraphics) && canImport(CoreText) && canImport(ImageIO)
@@ -40,9 +49,9 @@ public enum CardRenderer {
         fill(rect(70,1388,1060,10), brass)
         line("ALTER EGO  /  CHARACTER DOSSIER", y: 1420, maxWidth: 970, size: 24, font: "Menlo-Bold", color: muted, in: ctx)
         line(name.uppercased(), y: 1460, maxWidth: 970, size: 116, font: "HelveticaNeue-Bold", color: ink, in: ctx)
-        line(title, y: 1581, maxWidth: 970, size: 45, font: "HelveticaNeue-Medium", color: ink, in: ctx)
+        line(title, y: 1581, maxWidth: 970, size: 52, font: "Georgia", color: ink, in: ctx)
         fill(rect(106,1648,988,2), brass)
-        line(String(format: "EXPEDITION 026   ·   CREW NO. %03d", number), y: 1662, maxWidth: 980, size: 24, font: "Menlo-Bold", color: muted, in: ctx)
+        line(String(format: "EXPEDITION 026   ·   CREW NO. %03d", number), y: 1662, maxWidth: 980, size: 30, font: "Menlo-Bold", color: muted, in: ctx)
         guard let card = ctx.makeImage() else { throw AlterEgoError.invalid("Could not render card.") }
         let jpeg = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(jpeg as CFMutableData, "public.jpeg" as CFString, 1, nil) else { throw AlterEgoError.invalid("Could not encode JPEG.") }

@@ -1,6 +1,7 @@
 import AVFoundation
 import Speech
 import SwiftUI
+import AlterEgoCore
 
 @MainActor final class SpeechService: ObservableObject {
     @Published var transcript = ""
@@ -28,7 +29,7 @@ import SwiftUI
         guard token == sessionToken else { return }
         guard auth == .authorized else { error = "Speech permission unavailable. You can type your fact instead."; return }
         let microphone = await withCheckedContinuation { continuation in
-            AVAudioSession.sharedInstance().requestRecordPermission { granted in continuation.resume(returning: granted) }
+            AVAudioApplication.requestRecordPermission { granted in continuation.resume(returning: granted) }
         }
         guard token == sessionToken else { return }
         guard microphone else { error = "Microphone permission unavailable. You can type your fact instead."; return }
@@ -93,4 +94,5 @@ import SwiftUI
         isRecording = false; isPreparing = false; isFinishing = false
     }
     func reset() { finish(); transcript = ""; error = nil; seconds = 0 }
+    func cancel() { finish() }
 }
