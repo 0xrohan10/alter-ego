@@ -80,9 +80,10 @@ Cards are portrait, 100 × 148 mm, with a 1200 × 1776 pixel sRGB JPEG. The PDF 
 
 The app runs up to three generation jobs at once and submits print jobs one at a time. A slow generation does not block a finished card from printing. Each job has separate generation and print states.
 
-The app saves an atomic `job.json` manifest and intermediate files under Application Support/AlterEgoJobs. It uses these files after a restart.
+The app saves each new job's manifest and selfie before it adds the job to the queue. It keeps job files under Application Support/AlterEgoJobs and uses them after a restart.
 
 - An interrupted generation needs a manual retry. Saved stages do not make another API request.
+- If a saved stage is damaged, check whether the card already printed before starting a new check-in.
 - A valid completed card can recover without another generation.
 - An interrupted or failed print needs manual review. Check the printer before reprinting.
 - Successful AirPrint completion means the app sent the job. Only a person checking the physical card can mark it as printed.
@@ -90,6 +91,7 @@ The app saves an atomic `job.json` manifest and intermediate files under Applica
 - Reprinting does not call OpenAI.
 
 UIKit displays a system print progress indicator. Test whether it interferes with successive check-ins on the actual iPad.
+When printing needs attention, a message appears beside the Settings gear. Guests can still check in.
 
 There is no total generation limit. A damaged manifest or storage error stops new work so the app does not repeat uncertain operations.
 

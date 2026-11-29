@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="report-dependencies" content="self-contained">
+  <title>Alter Ego party readiness audit</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.65 Inter, ui-sans-serif, system-ui, sans-serif;
+      color: #18181b;
+      background: white;
+      --muted: #52525b;
+      --rule: #e4e4e7;
+      --blue: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    header, section { padding: 2.5rem 0; }
+    section { border-top: 1px solid var(--rule); }
+    h1, h2, h3 { margin: 0; line-height: 1.15; text-wrap: balance; }
+    h1 { max-width: 24ch; font-size: clamp(2.2rem, 6vw, 3.25rem); letter-spacing: -.045em; }
+    h2 { font-size: 1.5rem; letter-spacing: -.025em; }
+    h3 { font-size: 1.05rem; }
+    p, ul { max-width: 70ch; color: var(--muted); }
+    a { color: var(--blue); text-underline-offset: .18em; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    code, .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    code { font-size: .87em; overflow-wrap: anywhere; }
+    .eyebrow { margin: 0 0 .7rem; color: var(--blue); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+    dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; margin: 1.5rem 0 0; font-size: .875rem; }
+    dt { font-weight: 600; }
+    dd { margin: .15rem 0 0; color: var(--muted); }
+    .lead { font-size: 1.125rem; color: #27272a; }
+    .note { margin-top: 1.2rem; padding: .65rem .9rem; border-left: 2px solid #2563eb; background: #eff6ff; }
+    .note p { margin: 0; color: #1e3a8a; }
+    figure { margin: 1.3rem 0 0; }
+    .flow { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; }
+    .flow li { min-width: 0; border-top: 2px solid #93c5fd; background: #f4f4f5; padding: .75rem; }
+    .flow strong, .flow small { display: block; }
+    .flow strong { color: #18181b; }
+    figcaption { margin-top: .7rem; color: var(--muted); font-size: .875rem; }
+    .table-scroll { overflow-x: auto; margin-top: 1.25rem; }
+    table { width: 100%; min-width: 46rem; border-collapse: collapse; text-align: left; font-size: .875rem; }
+    caption { text-align: left; padding-bottom: .6rem; color: var(--muted); }
+    th, td { vertical-align: top; padding: .7rem .65rem; border-bottom: 1px solid var(--rule); }
+    thead th { background: #f4f4f5; }
+    tbody th { font-weight: 600; width: 22%; }
+    td { color: var(--muted); }
+    td:nth-child(3) { width: 23%; }
+    td:last-child { width: 25%; }
+    .stack { display: grid; gap: 1.2rem; margin-top: 1.2rem; }
+    .stack p { margin: .35rem 0 0; }
+    li + li { margin-top: .45rem; }
+    .flow li + li { margin-top: 0; }
+    @media (min-width: 42rem) {
+      main { padding: 0 2rem; }
+      header, section { padding: 3.25rem 0; }
+      dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+      .flow li { position: relative; }
+      .flow li + li::before { content: "→"; position: absolute; left: -.95rem; top: .65rem; color: var(--blue); }
+    }
+    @media print {
+      main { max-width: none; padding: 0; }
+      header, section { padding: 1.2rem 0; }
+      table { min-width: 0; font-size: .75rem; }
+      tr, figure { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Codebase audit</p>
+    <h1>Alter Ego party readiness</h1>
+    <dl>
+      <div><dt>Revision</dt><dd><code>17e3452</code></dd></div>
+      <div><dt>Date</dt><dd><time datetime="2026-11-29">29 November 2026</time></dd></div>
+      <div><dt>Scope</dt><dd>iPad app and Mac CLI</dd></div>
+      <div><dt>Report</dt><dd>Self-contained</dd></div>
+    </dl>
+  </header>
+
+  <section aria-labelledby="summary-title">
+    <h2 id="summary-title">What to fix before the party</h2>
+    <p class="lead">Make job saves safe to interrupt, show the host when printing is held, and stop retries from reading the same damaged artwork.</p>
+    <p>The simulator build and offline card generation passed. The event iPad, live OpenAI account and Canon printer still need a full rehearsal.</p>
+    <figure aria-labelledby="flow-caption">
+      <ol class="flow">
+        <li><strong>1. Save the job</strong><small>An interrupted save can block the queue. <a href="#finding-1">Finding 1</a></small></li>
+        <li><strong>2. Generate artwork</strong><small>Retry reuses saved files, even when they are damaged. <a href="#finding-3">Finding 3</a></small></li>
+        <li><strong>3. Render the card</strong><small>A metrics write can mark a finished card as failed. <a href="#finding-4">Finding 4</a></small></li>
+        <li><strong>4. Send to AirPrint</strong><small>Guests see the same confirmation while printing waits. <a href="#finding-2">Finding 2</a></small></li>
+      </ol>
+      <figcaption id="flow-caption">A normal guest job. Test jobs stop before printing.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="findings-title">
+    <h2 id="findings-title">Ranked findings</h2>
+    <div class="table-scroll" role="region" aria-labelledby="findings-caption" tabindex="0">
+      <table>
+        <caption id="findings-caption">Ordered by payoff and effort. Confidence applies to the code path. Fix risk describes what the change could break.</caption>
+        <thead>
+          <tr><th scope="col">Finding</th><th scope="col">Impact and fix</th><th scope="col">Effort, fix risk and confidence</th><th scope="col">Source</th></tr>
+        </thead>
+        <tbody>
+          <tr id="finding-1">
+            <th scope="row">1. One interrupted save can stop all jobs<br><small>Correctness</small></th>
+            <td>The store creates the final job folder before it writes the manifest. If the app exits in that gap, the next launch reports a storage problem and stops generation, printing and new check-ins. Publish the folder only after both files are saved. Keep the stop for damaged published jobs.</td>
+            <td>Medium effort. Medium risk: changing how jobs are saved must preserve existing manifests and recovery. High confidence.</td>
+            <td><code>Core/Sources/AlterEgoCore/JobStore.swift:11-24,26-39</code><br><code>App/JobManager.swift:24-37,103-105</code></td>
+          </tr>
+          <tr id="finding-2">
+            <th scope="row">2. The host can miss a held print queue<br><small>Operations</small></th>
+            <td>Check-in can proceed without a selected printer or while printing is paused. A print error also pauses the queue, but its details stay in Settings. Keep accepting guests so USB fallback still works. Add a small host indicator near the gear when printing needs attention.</td>
+            <td>Small effort. Low risk if the change only displays status and keeps guest and print controls as they are. High confidence.</td>
+            <td><code>App/JobManager.swift:26-27,118-123,138-146</code><br><code>App/CheckInView.swift:84-91,129-139</code><br><code>App/SettingsSheet.swift:30-43,65-71</code></td>
+          </tr>
+          <tr id="finding-3">
+            <th scope="row">3. A damaged checkpoint can make retry fail every time<br><small>Correctness</small></th>
+            <td>Retry reuses <code>concept.json</code> and <code>avatar.jpg</code> based on file existence. A bad file can fail on every retry. Validate each saved stage and tell the host what can be recovered. If new artwork is needed but the original selfie was already deleted, ask for a new check-in. Keep previous print status.</td>
+            <td>Medium effort. Medium risk: silent regeneration could cost money or change a card that already printed. High confidence.</td>
+            <td><code>Core/Sources/AlterEgoCore/Pipeline.swift:24-35,45-61</code><br><code>Core/Sources/AlterEgoCore/CardRenderer.swift:23-30</code><br><code>App/JobManager.swift:126-135,151-154</code></td>
+          </tr>
+          <tr id="finding-4">
+            <th scope="row">4. Metrics can mark a finished card as failed<br><small>Correctness</small></th>
+            <td>The pipeline saves the JPEG and PDF before <code>metrics.json</code>. If the metrics write fails, the app reports generation failure and does not queue the card. Startup only promotes a valid card from the interrupted <code>.generating</code> state. Let a saved card complete independently of diagnostics and report the diagnostics error separately.</td>
+            <td>Small effort. Medium risk: the CLI uses these files for comparisons. Keep failures to save the card itself visible. High confidence.</td>
+            <td><code>Core/Sources/AlterEgoCore/CardRenderer.swift:66-67</code><br><code>Core/Sources/AlterEgoCore/Pipeline.swift:59-64</code><br><code>Core/Sources/AlterEgoCore/Models.swift:33-43</code><br><code>App/JobManager.swift:126-136</code></td>
+          </tr>
+          <tr id="finding-5">
+            <th scope="row">5. Cancelled jobs get one chance to delete the selfie<br><small>Privacy</small></th>
+            <td>Cancellation saves the terminal state and tries to delete the selfie. If deletion fails or the app exits between those steps, startup only cleans selfies for ready jobs. Retry cleanup for cancelled jobs on launch. Keep selfies needed for pending or failed jobs.</td>
+            <td>Small effort. Low risk if cleanup stays limited to terminal jobs that no longer need the photo. High confidence.</td>
+            <td><code>App/JobManager.swift:151-159</code><br><code>Core/Sources/AlterEgoCore/JobStore.swift:33-37</code><br><code>README.md:104-110</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <aside class="note" aria-label="Review note">
+      <p>Settings shows why printing stopped. The host has to open it to see the error. The host must also check the printer before reprinting a submitted card.</p>
+    </aside>
+  </section>
+
+  <section aria-labelledby="options-title">
+    <h2 id="options-title">Optional changes for the host</h2>
+    <div class="stack">
+      <div>
+        <h3>Show queue totals in Settings</h3>
+        <p>The app already has two unused counts, and Settings shows only the total number of jobs. During the 60-job rehearsal, see if the host needs counts for jobs waiting to generate, cards waiting to print and prints that need checking. Define what each count means before showing it. Small effort. <code>App/JobManager.swift:24-25</code>, <code>App/SettingsSheet.swift:41-44</code>, <code>VALIDATION.md:54</code>.</p>
+      </div>
+      <div>
+        <h3>Try PDF for the Mac USB fallback</h3>
+        <p>The renderer creates a 100 × 148 mm PDF, but the fallback exports JPEGs. Compare both formats on the Mac with RP-108 paper. Switch only if PDF gives easier sizing without losing the numbered filenames and print status the host uses to check for duplicates. Small rehearsal. <code>Core/Sources/AlterEgoCore/CardRenderer.swift:61-67</code>, <code>App/JobManager.swift:172-181</code>, <code>README.md:96-102</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="checks-title">
+    <h2 id="checks-title">What passed and what still needs checking</h2>
+    <ul>
+      <li>The unsigned generic iOS Simulator build passed with Xcode 27.2. The command was <code>xcodebuild -project AlterEgo.xcodeproj -scheme AlterEgo -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath &lt;scratch&gt; CODE_SIGNING_ALLOWED=NO -quiet build</code>.</li>
+      <li><code>swift run --package-path Core --scratch-path &lt;scratch&gt; alter-ego generate --name Alex --fact 'I collect mechanical watches' --selfie Fixtures/test-artwork.jpg --out &lt;scratch&gt;/demo --demo</code> generated the JPEG and PDF without an API call. <code>sips</code> confirmed that the JPEG is 1200 × 1776 pixels.</li>
+      <li>The code review covered the tracked Swift app and CLI, project files and event documentation. It did not reproduce the failure paths on a device, profile speed or memory, verify current signing, contact OpenAI or use the printer. The hardware and live checks are in <code>VALIDATION.md:46-55</code>.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="sequence-title">
+    <h2 id="sequence-title">Suggested order</h2>
+    <p>Start with findings 1 through 3. Finding 2 can proceed on its own. Do finding 1 before finding 5 because both change startup recovery. If you choose finding 4, check the completed-card recovery path with findings 1 and 3 before the final rehearsal.</p>
+    <p>Keep the one-event scope. The repo deliberately removed automated test targets, has no external Swift package dependencies, and keeps the night-sky animation. Manual checks on the event setup are more useful than adding CI or rewriting the queue for 60 jobs. The selfie is encoded twice before submission, but there is no measured delay yet. Check for a visible pause on the iPad before changing it.</p>
+    <p>All five findings have <a href="README.md">implementation plans</a>.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -110,8 +110,12 @@ import AlterEgoCore
                 let pipeline = CharacterPipeline(client: OpenAIClient(apiKey: key))
                 let id = job.id, name = job.name, fact = job.fact, number = job.number, directory = store.directory(job.id)
                 Task { [weak self] in
-                    do { _ = try await pipeline.run(name: name, fact: fact, number: number, directory: directory); self?.generationFinished(id, error: nil) }
-                    catch { self?.generationFinished(id, error: error.localizedDescription) }
+                    do {
+                        _ = try await pipeline.run(name: name, fact: fact, number: number, directory: directory, requireCardMetrics: false)
+                        self?.generationFinished(id, error: nil)
+                    } catch {
+                        self?.generationFinished(id, error: error.localizedDescription)
+                    }
                 }
             }
         }

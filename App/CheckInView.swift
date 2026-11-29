@@ -84,12 +84,23 @@ import AlterEgoCore
     private var masthead: some View {
         HStack(spacing: 20) {
             Spacer()
-            if manager.testMode { Text("TEST MODE").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass) }
+            if let status = kioskStatus {
+                Text(status).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+            }
             Button { nameFocused = false; factFocused = false; speech.cancel(); settingsOpen = true } label: {
                 Image(systemName: "gearshape").font(.system(size: 20))
                     .frame(width: 48, height: 48).foregroundStyle(Theme.muted)
             }.buttonStyle(.plain).accessibilityLabel("Settings")
         }
+    }
+    private var kioskStatus: String? {
+        if manager.testMode { return "TEST MODE" }
+        if !manager.printerConfigured { return "No printer selected" }
+        let needsReview = manager.jobs.contains {
+            !$0.isTest && ($0.printing == .needsReview || $0.printing == .failed)
+        }
+        if manager.printPaused { return needsReview ? "Printing paused · check printer" : "Printing paused" }
+        return needsReview ? "Check printer" : nil
     }
     private func checkInInteraction(width: CGFloat, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {

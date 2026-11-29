@@ -1,6 +1,7 @@
 import Foundation
 
 public struct JobStore: Sendable {
+    private static let stagingPrefix = ".new-job-"
     public let root: URL
     public init(root: URL) throws {
         self.root = root
@@ -9,31 +10,48 @@ public struct JobStore: Sendable {
     public func directory(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
     public func file(_ id: UUID, _ name: String) -> URL { directory(id).appendingPathComponent(name) }
     public func create(_ job: GuestJob, selfie: Data) throws {
-        let dir = directory(job.id)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let staging = root.appendingPathComponent(Self.stagingPrefix + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         do {
-            try selfie.write(to: file(job.id, "selfie.jpg"), options: .atomic)
-            try save(job)
+            try selfie.write(to: staging.appendingPathComponent("selfie.jpg"), options: .atomic)
+            try writeManifest(job, to: staging.appendingPathComponent("job.json"))
+            try fm.moveItem(at: staging, to: directory(job.id))
         } catch {
-            try? FileManager.default.removeItem(at: dir)
+            try? fm.removeItem(at: staging)
             throw error
         }
     }
     public func save(_ job: GuestJob) throws {
+        try writeManifest(job, to: file(job.id, "job.json"))
+    }
+    private func writeManifest(_ job: GuestJob, to url: URL) throws {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(job).write(to: file(job.id, "job.json"), options: .atomic)
+        try encoder.encode(job).write(to: url, options: .atomic)
     }
     public func load() throws -> (jobs: [GuestJob], warnings: [String]) {
+        let fm = FileManager.default
         var jobs: [GuestJob] = []; var warnings: [String] = []
-        for dir in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
-            guard let id = UUID(uuidString: dir.lastPathComponent) else { continue }
+        // The app loads once, before it can accept any new jobs.
+        for dir in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            let name = dir.lastPathComponent
+            if name.hasPrefix(Self.stagingPrefix),
+               UUID(uuidString: String(name.dropFirst(Self.stagingPrefix.count))) != nil,
+               let values = try? dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+               values.isDirectory == true, values.isSymbolicLink == false {
+                try? fm.removeItem(at: dir)
+                continue
+            }
+            guard let id = UUID(uuidString: name) else { continue }
             do {
                 var job = try JSONDecoder().decode(GuestJob.self, from: Data(contentsOf: file(id, "job.json")))
                 guard job.id == id else { throw AlterEgoError.invalid("Job ID mismatch") }
                 let previous = job
                 job.recover(cardExists: CardRenderer.isValidCard(at: file(id, "card.jpg")))
                 if job != previous { try save(job) }
-                if job.generation == .ready { try? FileManager.default.removeItem(at: file(id, "selfie.jpg")) }
+                if job.generation == .ready || job.generation == .cancelled {
+                    try? fm.removeItem(at: file(id, "selfie.jpg"))
+                }
                 jobs.append(job)
             } catch { warnings.append("Could not recover \(id.uuidString.prefix(8)): \(error.localizedDescription)") }
         }

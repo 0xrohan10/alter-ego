@@ -20,10 +20,17 @@ public enum CardRenderer {
         #endif
     }
 
+    static func canDecodeArtwork(_ artwork: Data) -> Bool {
+        #if canImport(CoreGraphics) && canImport(CoreText) && canImport(ImageIO)
+        return artworkImage(from: artwork) != nil
+        #else
+        return false
+        #endif
+    }
+
     public static func render(name: String, title: String, number: Int, artwork: Data, directory: URL) throws {
         #if canImport(CoreGraphics) && canImport(CoreText) && canImport(ImageIO)
-        guard let source = CGImageSourceCreateWithData(artwork as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+        guard let image = artworkImage(from: artwork),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                   bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
@@ -70,6 +77,11 @@ public enum CardRenderer {
         #endif
     }
     #if canImport(CoreGraphics) && canImport(CoreText) && canImport(ImageIO)
+    private static func artworkImage(from artwork: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(artwork as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
     private static func color(_ hex: UInt32) -> CGColor {
         CGColor(red: CGFloat((hex >> 16) & 255)/255, green: CGFloat((hex >> 8) & 255)/255, blue: CGFloat(hex & 255)/255, alpha: 1)
     }
