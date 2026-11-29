@@ -12,12 +12,16 @@ Environment used Xcode 27.2, Swift 6.4.2 and macOS.
 | --- | --- |
 | `cd Core` then `swift test` | 25 tests passed. They cover job recovery, corrupt files, print-state preservation, test-card isolation, request schemas, mock HTTP requests, key redaction and rendering. |
 | Selfie orientation | The tests pass for all eight EXIF orientations, including mirrored images. The output has upright pixels and an exact 3:4 crop. This does not test the camera sensor or live preview. |
-| Signed simulator `xcodebuild test` | Four tests passed on an iPad Pro 11-inch simulator running iPadOS 26.5. They cover Settings, Keychain save and removal with a fake key, typed fact input, the printer picker and test-mode persistence. |
+| Signed simulator `xcodebuild test` | Five tests passed on an iPad Pro 13-inch simulator running iPadOS 26.5. They cover Settings, Keychain save and removal with a fake key, typed fact input, the printer picker, test-mode persistence and keeping the next action above the keyboard in portrait and landscape. |
 | Signed Release build for iPad | Passed for the connected iPad Air 11-inch. Signing uses a local command-line team setting. The public project does not contain a personal team ID. |
 | Direct installation | The updated signed build installed and launched on the physical iPad on 29 November. This did not test camera capture, speech or live generation. |
 | Signing expiry | The current provisioning profile expires on 6 December 2026 at 05:10:37 UTC. Rebuild and reinstall close enough to the party that the profile remains valid that night. |
 | CLI rendering | The offline CLI generated the updated card, and its layout was inspected. Tests verify 1200 × 1776 pixels, about 304.8 dpi and one PDF page of 100 × 148 mm. The CLI stage and re-render commands were also exercised on 25 November. |
 | Visual review | Astra reviewed the earlier source and offline card. The current copy removes expedition and crew labels. Live image quality with the revised prompts has not been evaluated. |
+
+The guest-first night-sky redesign also received Astra's screenshot review. The review found no portrait layout blockers. The landscape UI test verifies actual window rotation and checks the next button against the keyboard frame. An older 11-inch simulator did not rotate during the test; the fresh 13-inch simulator did.
+
+Input text has a calculated contrast ratio of 16.1:1 against the opaque writing surface. The enabled action has white text or an icon at 6.3:1 against its blue background. These calculations do not replace on-device checks of Dynamic Type, VoiceOver and motion.
 
 Run simulator tests from the repository root:
 

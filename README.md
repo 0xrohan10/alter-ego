@@ -6,6 +6,8 @@ The app runs on the iPad without a backend. It uses SwiftUI, AVFoundation, on-de
 
 The app is not yet ready for the event. See [VALIDATION.md](VALIDATION.md) for completed checks and the remaining device tests.
 
+The guest interface centers the current input on an animated night sky. It has no app-name hero or marketing text. The stars animate while the guest interface is visible, regardless of Reduce Motion. See [DESIGN.md](DESIGN.md) for the design decisions and reference review.
+
 ## Install from the Mac
 
 Open `AlterEgo.xcodeproj` in Xcode 16 or newer. In Signing & Capabilities, select your development team. Connect the iPad, trust the Mac and enable Developer Mode. Select the iPad as the run destination, then build and run.
