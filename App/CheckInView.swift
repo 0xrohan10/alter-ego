@@ -10,6 +10,7 @@ import AlterEgoCore
     @State private var step = 0
     @State private var name = ""
     @State private var photo: UIImage?
+    @State private var capturedPhoto: UIImage?
     @State private var cameraOpen = false
     @State private var cameraError: String?
     @State private var settingsOpen = false
@@ -33,8 +34,16 @@ import AlterEgoCore
                     let compact = geometry.size.height < 650 || dynamicTypeSize.isAccessibilitySize
                     let width = min(560, geometry.size.width - 64)
                     ScrollView {
-                        checkInInteraction(width: max(260, width), compact: compact)
-                            .frame(maxWidth: .infinity, minHeight: max(0, geometry.size.height - 48))
+                        Group {
+                            if submissionNotice {
+                                confirmation.transition(.opacity)
+                            } else {
+                                checkInInteraction(width: max(260, width), compact: compact)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .animation(.easeInOut(duration: 0.16), value: submissionNotice)
+                        .frame(maxWidth: .infinity, minHeight: max(0, geometry.size.height - 48))
                         .padding(.horizontal, 24).padding(.vertical, 24)
                     }
                     .scrollDismissesKeyboard(.interactively)
@@ -44,10 +53,13 @@ import AlterEgoCore
         .foregroundStyle(Theme.cream)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $settingsOpen) { SettingsSheet(manager: manager).presentationDetents([.large]) }
-        .fullScreenCover(isPresented: $cameraOpen) {
+        .fullScreenCover(isPresented: $cameraOpen, onDismiss: {
+            if let capturedPhoto { photo = capturedPhoto; cameraError = nil }
+            capturedPhoto = nil
+        }) {
             CameraView { image in
+                capturedPhoto = image
                 cameraOpen = false
-                if let image { photo = image; cameraError = nil }
             }.ignoresSafeArea()
         }
         .onChange(of: selectedPhoto) { _, item in
@@ -62,6 +74,12 @@ import AlterEgoCore
         .onChange(of: name) { _, value in if !value.isEmpty { submissionNotice = false }; if value.count > 40 { name = String(value.prefix(40)) } }
         .onChange(of: speech.transcript) { _, value in if value.count > 600 { speech.transcript = String(value.prefix(600)) } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { speech.cancel() } }
+        .task(id: submissionNotice) {
+            guard submissionNotice else { return }
+            do { try await Task.sleep(for: .seconds(3)) }
+            catch { return }
+            submissionNotice = false
+        }
     }
     private var masthead: some View {
         HStack(spacing: 20) {
@@ -85,11 +103,6 @@ import AlterEgoCore
             .id(step)
             .transition(.opacity)
             if step > 0 { actions }
-            if step == 0 {
-                Text("OpenAI processes your selfie and fact.")
-                    .font(.footnote).foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .frame(width: width)
         .animation(.easeInOut(duration: 0.16), value: step)
@@ -99,23 +112,35 @@ import AlterEgoCore
     }
     private var nameStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if submissionNotice {
-                Label("Submitted", systemImage: "checkmark.circle")
-                    .font(.subheadline).foregroundStyle(Theme.cream)
-            }
             HStack(spacing: 16) {
-                TextField("First name", text: $name, prompt: Text("First name").foregroundColor(Theme.ink.opacity(0.55)))
-                    .font(.system(size: nameSize, weight: .medium)).foregroundStyle(Theme.ink)
-                    .tint(Theme.action)
+                TextField("First name", text: $name, prompt: Text("First name").foregroundColor(Theme.cream.opacity(0.65)))
+                    .font(.system(size: nameSize, weight: .medium)).foregroundStyle(Theme.cream)
+                    .tint(Theme.cream)
                     .textContentType(.givenName).textInputAutocapitalization(.words).submitLabel(.next).focused($nameFocused)
-                    .frame(minHeight: 80).padding(.leading, 24)
+                    .frame(minHeight: 80)
+                    .modifier(NightInputStyle(focused: nameFocused))
                     .accessibilityLabel("First name")
                     .onSubmit { if !cleanName.isEmpty && manager.canSubmit { advance() } }
-                nextArrow.padding(.trailing, 14)
+                nextArrow
             }
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 8))
             if !manager.canSubmit { Text(manager.storageProblem ?? "Host setup needed.").font(.footnote).foregroundStyle(Theme.brass) }
         }
+    }
+    private var confirmation: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 48, weight: .light))
+                .modifier(ConfirmationEntrance())
+            VStack(spacing: 12) {
+                Text("You're all set").font(.largeTitle.weight(.semibold))
+                Text("Your card is being made.\nCollect it when it prints.")
+                    .font(.title3).multilineTextAlignment(.center)
+            }
+            Button("Next guest") { submissionNotice = false }
+                .buttonStyle(PrimaryButtonStyle())
+        }
+        .foregroundStyle(Theme.cream)
+        .frame(maxWidth: 560)
     }
     private func factStep(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 10 : 16) {
@@ -125,43 +150,54 @@ import AlterEgoCore
                 if speech.isRecording { speech.stop() } else { Task { await speech.start() } }
             } label: {
                 HStack(spacing: 10) {
-                    if speech.isPreparing || speech.isFinishing { ProgressView().tint(Theme.ink) }
+                    if speech.isPreparing || speech.isFinishing { ProgressView().tint(Theme.cream) }
                     else { Image(systemName: speech.isRecording ? "stop.fill" : "mic") }
                     Text(speech.isRecording ? "Stop · \(speech.seconds)s" : speech.isFinishing ? "Finishing…" : speech.isPreparing ? "Preparing…" : "Record")
                         .monospacedDigit()
+                    if speech.isRecording {
+                        Circle().fill(Theme.brass).frame(width: 8, height: 8)
+                            .phaseAnimator([false, true]) { indicator, bright in
+                                indicator.scaleEffect(bright ? 1 : 0.85)
+                                    .opacity(bright ? 1 : 0.5)
+                            } animation: { _ in .easeInOut(duration: 0.8) }
+                    }
                 }
                 .font(.headline).frame(minHeight: 48)
-                .foregroundStyle(speech.isRecording ? Theme.crimson : Theme.ink)
+                .foregroundStyle(speech.isRecording ? Theme.brass : Theme.cream)
             }.buttonStyle(.plain).disabled(speech.isPreparing || speech.isFinishing)
                 .accessibilityLabel(speech.isRecording ? "Stop recording" : "Record your fact")
             HStack(alignment: .bottom, spacing: 16) {
-                TextField("Or type your fact", text: $speech.transcript, prompt: Text("Or type your fact").foregroundColor(Theme.ink.opacity(0.55)), axis: .vertical)
+                TextField("Or type your fact", text: $speech.transcript, prompt: Text("Or type your fact").foregroundColor(Theme.cream.opacity(0.65)), axis: .vertical)
                     .font(.title3).lineLimit(compact ? 1...2 : 2...4).focused($factFocused)
                     .disabled(speech.isRecording || speech.isFinishing || speech.isPreparing)
-                    .modifier(PaperInputStyle(focused: factFocused))
+                    .modifier(NightInputStyle(focused: factFocused))
                 nextArrow
             }
-            if let error = speech.error { Text(error).font(.footnote).foregroundStyle(Theme.crimson) }
+            if let error = speech.error { Text(error).font(.footnote).foregroundStyle(Theme.brass) }
         }
-        .padding(24).foregroundStyle(Theme.ink)
-        .background(Theme.cream, in: RoundedRectangle(cornerRadius: 8))
+        .foregroundStyle(Theme.cream)
     }
     private func selfieStep(photoWidth: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Button { openCamera() } label: {
                 ZStack {
-                    Rectangle().fill(Theme.cream)
+                    Rectangle().fill(Theme.deep.opacity(0.7))
                     if let photo {
                         Image(uiImage: photo).resizable().scaledToFit()
-                        VStack { Spacer(); HStack { Spacer(); Text("Retake").font(.subheadline.weight(.medium)).padding(10).background(Theme.cream) } }.padding(8)
+                            .id(ObjectIdentifier(photo))
+                            .transition(.opacity)
+                        VStack { Spacer(); HStack { Spacer(); Text("Retake").font(.subheadline.weight(.medium)).padding(10).background(Theme.deep) } }.padding(8)
                     } else {
                         VStack(spacing: 12) {
                             Image(systemName: "camera").font(.system(size: 30, weight: .light))
                             Text("Take a selfie").font(.body)
                         }
                     }
-                }.aspectRatio(SelfieFraming.aspectRatio, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 4))
-            }.buttonStyle(.plain).foregroundStyle(Theme.ink).frame(width: photoWidth).frame(maxWidth: .infinity)
+                }
+                .animation(.easeInOut(duration: 0.16), value: photo.map { ObjectIdentifier($0) })
+                .aspectRatio(SelfieFraming.aspectRatio, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.cream.opacity(0.3), lineWidth: 1))
+            }.buttonStyle(.plain).foregroundStyle(Theme.cream).frame(width: photoWidth).frame(maxWidth: .infinity)
             #if targetEnvironment(simulator)
             PhotosPicker(selection: $selectedPhoto, matching: .images) { Label("Choose a test photo", systemImage: "photo") }.foregroundStyle(Theme.action)
             #endif
@@ -221,4 +257,17 @@ import AlterEgoCore
         } catch { submitError = error.localizedDescription }
     }
     private func reset() { speech.reset(); name = ""; photo = nil; selectedPhoto = nil; submitError = nil; cameraError = nil; step = 0 }
+}
+
+private struct ConfirmationEntrance: ViewModifier {
+    @State private var appeared = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(appeared ? 1 : 0.9)
+            .opacity(appeared ? 1 : 0)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.16)) { appeared = true }
+            }
+    }
 }
