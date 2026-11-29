@@ -64,9 +64,13 @@ public struct PipelineConfig: Sendable {
     public var imageModel = "gpt-image-2.6-flare"
     public var quality = "medium"
     public var houseStyle = """
-    Draw a whimsical character illustration for a Southwind Labs Christmas party card. Combine mid-century science-fiction illustration with the humor of a picture book. Build the scene around one impossible thing from the character concept. It could be a handmade contraption that cannot work, a hobby taken to an absurd scale or a small creature with a job of its own. Pick what fits this person. Include a smaller visual joke that rewards a closer look. Leave clear space around the face. Avoid generic astronauts, military uniforms and solemn hero poses.
+    Paint a whimsical character as a traditional oil portrait. Use the treatment of an old formal commissioned portrait: warm directional light, deep soft shadows, rich muted colors, visible brushwork, glazed paint and a subtle canvas texture. Render the face with lifelike painted detail, not a cartoon, flat poster, photograph or glossy 3D illustration. Use restrained antique gold, dark blue, warm brown and ivory where they fit the subject. Keep the background simple and atmospheric, with dark paneling or loosely painted surroundings rather than a busy scene.
 
-    Use midnight blue, warm ivory, cranberry red and gold, with printed texture and clear shapes. Preserve the person's face, skin tone, age, hair, glasses and facial hair from the selfie. Exaggerate the props and surroundings, not the face. Show the person waist-up in a vertical 2:3 composition. Keep their face large, near the upper center, with room above the head. Add small Christmas details without putting everyone in a Santa costume. Draw the artwork only. Do not include letters, numbers, logos, card frames or borders.
+    Keep the formal portrait treatment while making the character's situation gently absurd. Preserve the role, activity, equipment and setting in the character concept. Show one clear impossible prop or visual joke, not several competing jokes. Do not replace the concept with an unrelated occupation. Clothing must fit this person's concept. Do not dress everyone as an admiral or add medals simply because the painting is formal. Military clothing is appropriate when the concept calls for it. Keep the scene non-graphic.
+
+    Preserve the person's face, skin tone, age, hair, glasses and facial hair from the selfie. Do not age them to match an antique portrait. Exaggerate the props, not their facial anatomy. Show the person waist-up in a vertical 2:3 composition. Keep their face large, near the upper center, with room above the head and clear space around it.
+
+    Christmas is optional and understated: at most one small detail, such as a sprig of holly on a lapel. No piles of presents, garlands, bauble clusters, strings of lights, snowfall overlays or Santa costumes. Do not turn equipment into Christmas decorations. Paint the artwork only. Do not include letters, numbers, logos, an ornate picture frame, card frames or borders.
     """
     public init() {}
 }
