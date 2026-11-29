@@ -29,7 +29,7 @@ public actor CharacterPipeline {
         let t1 = Date()
         if fm.fileExists(atPath: conceptURL.path) { concept = try JSONDecoder().decode(CharacterConcept.self, from: Data(contentsOf: conceptURL)) }
         else {
-            if demo { concept = .init(title: "The Celestial Explorer", imagePrompt: "An adventurous festive space explorer.") }
+            if demo { concept = .init(title: "Keeper of Borrowed Tuesdays", imagePrompt: "A clockmaker winds a pocket watch large enough to hold a winter garden. A tiny fox collects the loose minutes in a teacup.") }
             else { concept = try await client.concept(fact: fact, model: config.textModel, usageURL: directory.appendingPathComponent("concept-usage.json")) }
             try encoder.encode(concept).write(to: conceptURL, options: .atomic)
         }

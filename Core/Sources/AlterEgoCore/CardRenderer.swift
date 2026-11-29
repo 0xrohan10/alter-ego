@@ -35,7 +35,7 @@ public enum CardRenderer {
         fill(rect(0,0,1200,1776), navy)
         stroke(rect(42,42,1116,1692), brass, 2)
         // Masthead: a readable, non-AI typographic identity.
-        line("SOUTHWIND LABS   /   HOLIDAY 2026", y: 68, maxWidth: 1050, size: 30, font: "Menlo-Bold", color: brass, in: ctx)
+        line("SOUTHWIND LABS   /   CHRISTMAS 2026", y: 68, maxWidth: 1050, size: 30, font: "Menlo-Bold", color: brass, in: ctx)
         let art = rect(70,128,1060,1260)
         fill(art, cream)
         ctx.saveGState(); ctx.clip(to: art); ctx.interpolationQuality = .high
@@ -47,11 +47,11 @@ public enum CardRenderer {
         stroke(art, brass, 2)
         fill(rect(70,1388,1060,318), cream)
         fill(rect(70,1388,1060,10), brass)
-        line("ALTER EGO  /  CHARACTER DOSSIER", y: 1420, maxWidth: 970, size: 24, font: "Menlo-Bold", color: muted, in: ctx)
+        line("ALTER EGO", y: 1420, maxWidth: 970, size: 24, font: "Menlo-Bold", color: muted, in: ctx)
         line(name.uppercased(), y: 1460, maxWidth: 970, size: 116, font: "HelveticaNeue-Bold", color: ink, in: ctx)
         line(title, y: 1581, maxWidth: 970, size: 52, font: "Georgia", color: ink, in: ctx)
         fill(rect(106,1648,988,2), brass)
-        line(String(format: "EXPEDITION 026   ·   CREW NO. %03d", number), y: 1662, maxWidth: 980, size: 30, font: "Menlo-Bold", color: muted, in: ctx)
+        line(String(format: "CHRISTMAS 2026   ·   CARD NO. %03d", number), y: 1662, maxWidth: 980, size: 30, font: "Menlo-Bold", color: muted, in: ctx)
         guard let card = ctx.makeImage() else { throw AlterEgoError.invalid("Could not render card.") }
         let jpeg = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(jpeg as CFMutableData, "public.jpeg" as CFString, 1, nil) else { throw AlterEgoError.invalid("Could not encode JPEG.") }
@@ -66,7 +66,7 @@ public enum CardRenderer {
         try (pdf as Data).write(to: directory.appendingPathComponent("card.pdf"), options: .atomic)
         try (jpeg as Data).write(to: directory.appendingPathComponent("card.jpg"), options: .atomic)
         #else
-        throw AlterEgoError.unsupported("Card rendering uses Core Graphics and requires macOS or iPadOS. The API and job-store tests run on Linux.")
+        throw AlterEgoError.unsupported("Card rendering requires macOS or iPadOS.")
         #endif
     }
     #if canImport(CoreGraphics) && canImport(CoreText) && canImport(ImageIO)

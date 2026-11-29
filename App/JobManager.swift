@@ -9,6 +9,7 @@ import AlterEgoCore
     @Published private(set) var printerURL: URL?
     @Published private(set) var printerName = "No printer selected"
     @Published private(set) var printPaused = false
+    @Published private(set) var testMode = false
     @Published private(set) var isPrinting = false
     @Published private(set) var isChoosingPrinter = false
     @Published var message: String?
@@ -22,7 +23,7 @@ import AlterEgoCore
     private let attemptLimit = 90
     private let defaults = UserDefaults.standard
     var generationAttempts: Int { jobs.reduce(0) { $0 + $1.generationAttempts } }
-    var outstandingCount: Int { jobs.filter { $0.generation != .cancelled && $0.printing != .printed && $0.printing != .submitted && $0.printing != .cancelled }.count }
+    var outstandingCount: Int { jobs.filter { !($0.isTest && $0.generation == .ready) && $0.generation != .cancelled && $0.printing != .printed && $0.printing != .submitted && $0.printing != .cancelled }.count }
     var pendingPrintCount: Int { jobs.filter { $0.generation == .ready && [.queued,.failed,.needsReview].contains($0.printing) }.count }
     var canSubmit: Bool { keyConfigured && storageProblem == nil && generationAttempts + jobs.filter { $0.generation == .queued }.count < attemptLimit }
     var printerConfigured: Bool { printerURL != nil }
@@ -41,6 +42,7 @@ import AlterEgoCore
         printerName = defaults.string(forKey: "printerName") ?? "No printer selected"
         printPaused = defaults.bool(forKey: "printPaused") || jobs.contains { $0.printing == .needsReview }
         if printPaused { defaults.set(true, forKey: "printPaused") }
+        testMode = defaults.bool(forKey: "testMode")
     }
     func setForeground(_ active: Bool) { foreground = active; if active { pump() } }
     func configureKey(_ value: String) {
@@ -70,14 +72,18 @@ import AlterEgoCore
         }
     }
     func setPrintPaused(_ value: Bool) { printPaused = value; defaults.set(value, forKey: "printPaused"); if !value { pump() } }
+    func setTestMode(_ value: Bool) {
+        guard !isPrinting else { message = "Wait for the current print request before changing test mode."; return }
+        testMode = value; defaults.set(value, forKey: "testMode"); pump()
+    }
     func testPrint() {
-        guard !isPrinting, !isChoosingPrinter, let printerURL else { return }
+        guard !testMode, !isPrinting, !isChoosingPrinter, let printerURL else { return }
         do {
             let card = try printService.calibrationCard(); isPrinting = true
             printService.submit(card: card, printerURL: printerURL, name: "Alter Ego calibration") { [weak self] result in
                 guard let self else { return }; self.isPrinting = false
                 switch result {
-                case .success: self.message = "Test job accepted. Verify the physical print, margins and colour."
+                case .success: self.message = "Calibration card sent. Check the printed size, borders and colour."
                 case .failure(let error): self.setPrintPaused(true); self.message = error.localizedDescription
                 }
                 self.pump()
@@ -86,15 +92,15 @@ import AlterEgoCore
     }
     func add(name: String, fact: String, selfie: Data) throws -> GuestJob {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines), f = fact.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSubmit, let store else { throw AlterEgoError.invalid(storageProblem ?? "Configure the event key or check the generation limit in Settings.") }
+        guard canSubmit, let store else { throw AlterEgoError.invalid(storageProblem ?? "Add the API key or check the generation limit in Settings.") }
         guard !n.isEmpty, n.count <= 40, !f.isEmpty, f.count <= 600, !selfie.isEmpty else { throw AlterEgoError.invalid("Please enter a name, a fact, and take a selfie.") }
-        let job = GuestJob(number: (jobs.map(\.number).max() ?? 0) + 1, name: n, fact: f)
+        let job = GuestJob(number: (jobs.map(\.number).max() ?? 0) + 1, name: n, fact: f, isTest: testMode)
         try store.create(job, selfie: selfie); jobs.append(job); pump(); return job
     }
     @discardableResult private func update(_ job: GuestJob) -> Bool {
         guard let store, let index = jobs.firstIndex(where: { $0.id == job.id }), storageProblem == nil else { return false }
         do { try store.save(job); jobs[index] = job; return true }
-        catch { storageProblem = "Could not save job #\(job.number): \(error.localizedDescription). Stop and relaunch after checking storage."; return false }
+        catch { storageProblem = "Could not save job #\(job.number). \(error.localizedDescription) Check the iPad's free storage, then reopen the app."; return false }
     }
     func pump() {
         guard foreground, storageProblem == nil, let store else { return }
@@ -112,7 +118,7 @@ import AlterEgoCore
                 }
             }
         }
-        guard !printPaused, !isPrinting, !isChoosingPrinter, let printerURL, var job = QueuePolicy.nextPrint(jobs) else { return }
+        guard !testMode, !printPaused, !isPrinting, !isChoosingPrinter, let printerURL, var job = QueuePolicy.nextPrint(jobs) else { return }
         job.printing = .submitting; job.printAttempts += 1; job.printError = nil
         guard update(job) else { return }
         isPrinting = true; let id = job.id
@@ -155,11 +161,11 @@ import AlterEgoCore
         if update(job), let store { try? FileManager.default.removeItem(at: store.file(id, "selfie.jpg")) }
     }
     func reprint(_ id: UUID) {
-        guard var job = jobs.first(where: { $0.id == id }), job.generation == .ready, job.printing != .submitting else { return }
+        guard var job = jobs.first(where: { $0.id == id }), !job.isTest, job.generation == .ready, job.printing != .submitting else { return }
         job.printing = .queued; job.printQueuedAt = Date(); job.printError = nil; if update(job) { pump() }
     }
     func markPrinted(_ id: UUID) {
-        guard var job = jobs.first(where: { $0.id == id }), job.generation == .ready, job.printing != .submitting else { return }
+        guard var job = jobs.first(where: { $0.id == id }), !job.isTest, job.generation == .ready, job.printing != .submitting else { return }
         job.printing = .printed; job.printError = nil; _ = update(job)
     }
     func cancelPrint(_ id: UUID) {
@@ -168,7 +174,7 @@ import AlterEgoCore
     }
     func exportPending() throws -> [URL] {
         guard printPaused, !isPrinting, let store else { throw AlterEgoError.invalid("Pause printing and wait for the current print request before exporting.") }
-        let pending = jobs.filter { $0.generation == .ready && [.queued,.failed,.needsReview,.submitted].contains($0.printing) }
+        let pending = jobs.filter { !$0.isTest && $0.generation == .ready && [.queued,.failed,.needsReview,.submitted].contains($0.printing) }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("AlterEgo-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // Include unconfirmed submissions so the operator can reconcile physical prints first.

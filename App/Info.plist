@@ -11,10 +11,10 @@
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSRequiresIPhoneOS</key><true/>
-    <key>NSCameraUsageDescription</key><string>Take a selfie to create your personalized character artwork.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Record your spoken fun fact using on-device recognition.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Turn your fun fact into text on this iPad.</string>
-    <key>NSLocalNetworkUsageDescription</key><string>Find and communicate with the event AirPrint printer on local Wi-Fi.</string>
+    <key>NSCameraUsageDescription</key><string>Take a selfie for your character card.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Hear your fact and turn it into text on this iPad. The app does not save audio.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Turn your spoken fact into text on this iPad.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Find the AirPrint printer and send cards over Wi-Fi.</string>
     <key>NSBonjourServices</key><array><string>_ipp._tcp</string><string>_ipps._tcp</string></array>
     <key>UILaunchScreen</key><dict/>
     <key>UIRequiresFullScreen</key><true/>

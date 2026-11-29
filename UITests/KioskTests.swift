@@ -1,15 +1,36 @@
 import XCTest
 
 final class KioskTests: XCTestCase {
+    @MainActor func testTestModeSurvivesRelaunchAndCanBeTurnedOff() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Settings"].tap()
+        let toggle = app.switches["Test mode"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        if toggle.value as? String != "1" { toggle.switches.firstMatch.tap() }
+        XCTAssertTrue(waitForValue("1", of: toggle))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["TEST MODE"].waitForExistence(timeout: 5))
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.staticTexts["TEST MODE"].waitForExistence(timeout: 5))
+        app.buttons["Settings"].tap()
+        XCTAssertEqual(app.switches["Test mode"].value as? String, "1")
+        app.switches["Test mode"].switches.firstMatch.tap()
+        XCTAssertTrue(waitForValue("0", of: app.switches["Test mode"]))
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.staticTexts["TEST MODE"].exists)
+    }
     @MainActor func testPrinterPickerPresentsAboveSettings() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Settings and print jobs"].tap()
-        app.buttons["Choose AirPrint printer"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        reveal(app.buttons["Choose printer"], in: app)
+        app.buttons["Choose printer"].tap()
         let cancel = app.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10))
         cancel.tap()
-        XCTAssertTrue(app.navigationBars["Settings & jobs"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
     }
     @MainActor func testKeychainConfigurationAndTypedFactNavigation() throws {
@@ -18,8 +39,8 @@ final class KioskTests: XCTestCase {
         #else
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Settings and print jobs"].tap()
-        XCTAssertTrue(app.navigationBars["Settings & jobs"].waitForExistence(timeout: 5))
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         guard !app.buttons["Remove key"].exists else {
             throw XCTSkip("Do not replace an existing event key.")
         }
@@ -27,12 +48,12 @@ final class KioskTests: XCTestCase {
         defer {
             if savedFixtureKey {
                 app.terminate(); app.launch()
-                app.buttons["Settings and print jobs"].tap()
+                app.buttons["Settings"].tap()
                 app.buttons["Remove key"].tap()
                 app.popovers.buttons["Remove key"].tap()
             }
         }
-        let key = app.secureTextFields["Enter dedicated event key"]
+        let key = app.secureTextFields["Paste your OpenAI API key"]
         key.tap(); key.typeText("test-fixture-not-a-real-api-key")
         app.buttons["Save key"].tap()
         guard app.buttons["Remove key"].waitForExistence(timeout: 5) else {
@@ -40,17 +61,17 @@ final class KioskTests: XCTestCase {
         }
         savedFixtureKey = true
         app.buttons["Done"].tap()
-        let name = app.textFields["Your first name"]
+        let name = app.textFields["First name"]
         name.tap(); name.typeText("Alex")
-        app.buttons["Begin"].tap()
-        let fact = app.textFields["I collect mechanical watches…"]
+        app.buttons["Next"].tap()
+        let fact = app.textFields["Or type your fact"]
         XCTAssertTrue(fact.waitForExistence(timeout: 5))
         fact.tap(); fact.typeText("I collect watches")
-        app.buttons["Next: selfie"].tap()
+        app.buttons["Next"].tap()
         XCTAssertTrue(app.buttons["Take a selfie"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Create my alter ego"].isEnabled)
+        XCTAssertFalse(app.buttons["Create my card"].isEnabled)
         // No guest is submitted and no API request is made.
-        app.buttons["Settings and print jobs"].tap()
+        app.buttons["Settings"].tap()
         app.buttons["Remove key"].tap()
         app.popovers.buttons["Remove key"].tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Not configured")).firstMatch.waitForExistence(timeout: 5))
@@ -61,15 +82,25 @@ final class KioskTests: XCTestCase {
     @MainActor func testWelcomeAndSettingsRemainAvailableWithoutCredentials() {
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.textFields["Your first name"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Begin"].isEnabled)
-        app.buttons["Settings and print jobs"].tap()
-        XCTAssertTrue(app.navigationBars["Settings & jobs"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.secureTextFields["Enter dedicated event key"].exists)
-        XCTAssertTrue(app.buttons["Choose AirPrint printer"].exists)
-        XCTAssertFalse(app.buttons["Test print · calibration card"].isEnabled)
+        XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Next"].isEnabled)
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.secureTextFields["Paste your OpenAI API key"].exists)
+        reveal(app.buttons["Choose printer"], in: app)
+        XCTAssertTrue(app.buttons["Choose printer"].exists)
+        XCTAssertFalse(app.buttons["Test print"].isEnabled)
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.textFields["Your first name"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Settings and print jobs"].exists)
+        XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Settings"].exists)
+    }
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 {
+            if element.exists && element.isHittable { return }
+            app.collectionViews.firstMatch.swipeUp()
+        }
+    }
+    private func waitForValue(_ value: String, of element: XCUIElement) -> Bool {
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)], timeout: 5) == .completed
     }
 }

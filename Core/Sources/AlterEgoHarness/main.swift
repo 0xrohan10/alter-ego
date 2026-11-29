@@ -14,8 +14,8 @@ import AlterEgoCore
               [--prompt-file style.txt] [--number 1] [--demo] [--resume]
             alter-ego render --name Alex --out output/alex [--number 1] [--title 'The Chronomancer']
             Use concept or portrait instead of generate to stop after that stage.
-            GPT-6 Luna concept requests use Fast processing (service_tier=fast), reasoning effort none.
-            Luna requests use Fast processing. Set OPENAI_API_KEY for live generation. --demo uses the input photo instead of AI.
+            GPT-6 Luna uses service_tier=fast and reasoning.effort=none.
+            Set OPENAI_API_KEY for live generation. --demo uses the input photo and makes no API calls.
             """); return
         }
         var options: [String: String] = [:]; var flags = Set<String>(); var i = 1
