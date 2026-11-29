@@ -1,12 +1,14 @@
 import SwiftUI
 
 enum Theme {
-    static let midnight = Color(red: 16/255, green: 29/255, blue: 43/255)
-    static let deep = Color(red: 8/255, green: 16/255, blue: 25/255)
-    static let cream = Color(red: 244/255, green: 233/255, blue: 210/255)
+    static let midnight = Color(red: 16/255, green: 24/255, blue: 43/255)
+    static let deep = Color(red: 9/255, green: 13/255, blue: 29/255)
+    static let cream = Color(red: 246/255, green: 244/255, blue: 237/255)
+    static let ink = Color(red: 20/255, green: 24/255, blue: 34/255)
+    static let action = Color(red: 53/255, green: 79/255, blue: 224/255)
     static let brass = Color(red: 214/255, green: 184/255, blue: 125/255)
     static let muted = Color(red: 161/255, green: 179/255, blue: 192/255)
-    static let crimson = Color(red: 192/255, green: 74/255, blue: 79/255)
+    static let crimson = Color(red: 169/255, green: 45/255, blue: 61/255)
     static let line = Color.white.opacity(0.16)
 }
 
@@ -14,55 +16,81 @@ struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 21, weight: .semibold))
-            .padding(.horizontal, 24).frame(maxWidth: .infinity).frame(height: 68)
-            .foregroundStyle(Theme.midnight)
-            .background(Theme.cream.opacity(enabled ? 1 : 0.30), in: RoundedRectangle(cornerRadius: 13))
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .font(.headline)
+            .padding(.horizontal, 16).frame(minHeight: 52)
+            .foregroundStyle(enabled ? Color.white : Theme.ink.opacity(0.4))
+            .background(enabled ? Theme.action : Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
-struct OrbitalBackdrop: View {
+struct PaperInputStyle: ViewModifier {
+    let focused: Bool
+    func body(content: Content) -> some View {
+        content
+            .tint(Theme.action)
+            .padding(.vertical, 12)
+            .frame(minHeight: 60)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(focused ? Theme.action : Theme.ink.opacity(0.3)).frame(height: 2)
+            }
+    }
+}
+
+struct StarryNightBackdrop: View {
+    var isPaused = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Star {
+        let x: Double
+        let y: Double
+        let radius: Double
+        let phase: Double
+        let period: Double
+        let near: Bool
+    }
+    private static let stars: [Star] = (0..<180).map { (index: Int) -> Star in
+        let x = Double((index * 347 + 43) % 1301) / 1301.0
+        let y = Double((index * 571 + 179) % 1297) / 1297.0
+        let radius: Double = index % 17 == 0 ? 1.65 : index % 5 == 0 ? 1.0 : 0.55
+        return Star(x: x, y: y, radius: radius, phase: Double(index) * 2.399,
+                    period: Double(12 + index % 19), near: index % 5 == 0)
+    }
+
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                LinearGradient(colors: [Theme.midnight, Theme.deep], startPoint: .topLeading, endPoint: .bottomTrailing)
+        ZStack {
+            LinearGradient(colors: [Theme.midnight, Theme.deep, Color(red: 3/255, green: 8/255, blue: 17/255)],
+                           startPoint: .top, endPoint: .bottom)
+            TimelineView(.animation(minimumInterval: 1.0 / 24, paused: isPaused || scenePhase != .active)) { timeline in
+                let time = timeline.date.timeIntervalSinceReferenceDate
                 Canvas { context, size in
-                    let center = CGPoint(x: size.width * 0.89, y: size.height * 0.12)
-                    for radius in [120.0, 210.0, 310.0, 440.0] {
-                        let rect = CGRect(x: center.x-radius, y: center.y-radius, width: radius*2, height: radius*2)
-                        context.stroke(Path(ellipseIn: rect), with: .color(Theme.brass.opacity(0.075)), lineWidth: 1)
+                    for star in Self.stars {
+                        let drift = star.near ? 8.0 : 3.0
+                        let x = star.x * size.width + sin(time / 95 + star.phase) * drift
+                        let y = star.y * size.height + cos(time / 120 + star.phase) * drift * 0.6
+                        let twinkle = 0.65 + 0.25 * sin(time * 2 * .pi / star.period + star.phase)
+                        // Keep the input area quiet without drawing a panel over the sky.
+                        let distance = hypot((star.x - 0.5) * 1.5, star.y - 0.5)
+                        let quiet = min(1, max(0.2, distance * 1.5))
+                        let tint = star.near ? Theme.cream : Color(red: 0.72, green: 0.83, blue: 1)
+                        let opacity = twinkle * quiet
+                        let point = CGRect(x: x, y: y, width: star.radius * 2, height: star.radius * 2)
+                        context.fill(Path(ellipseIn: point), with: .color(tint.opacity(opacity)))
+                        if star.radius > 1.5 {
+                            let center = CGPoint(x: point.midX, y: point.midY)
+                            var cross = Path()
+                            cross.move(to: CGPoint(x: center.x - 4, y: center.y))
+                            cross.addLine(to: CGPoint(x: center.x + 4, y: center.y))
+                            cross.move(to: CGPoint(x: center.x, y: center.y - 4))
+                            cross.addLine(to: CGPoint(x: center.x, y: center.y + 4))
+                            context.stroke(cross, with: .color(tint.opacity(opacity * 0.4)), lineWidth: 0.5)
+                        }
                     }
-                    for i in 0..<52 {
-                        let x = Double((i * 137 + 29) % 997) / 997 * size.width
-                        let y = Double((i * 229 + 71) % 983) / 983 * size.height
-                        let r = i % 7 == 0 ? 2.0 : 0.85
-                        context.fill(Path(ellipseIn: CGRect(x:x,y:y,width:r*2,height:r*2)), with: .color(Theme.brass.opacity(i%7 == 0 ? 0.37 : 0.15)))
-                    }
-                }.allowsHitTesting(false)
-                RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.brass.opacity(0.14), lineWidth: 1).padding(18).allowsHitTesting(false)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-        }.ignoresSafeArea()
-    }
-}
-
-struct KioskStepIndicator: View {
-    let step: Int
-    var body: some View {
-        HStack(spacing: 10) {
-            ForEach(Array(["NAME", "FACT", "SELFIE"].enumerated()), id: \.offset) { index, label in
-                HStack(spacing: 7) {
-                    Text(String(format: "%02d", index + 1)).font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .foregroundStyle(index == step ? Theme.midnight : Theme.brass)
-                        .frame(width: 29, height: 29)
-                        .background(index == step ? Theme.brass : Color.clear, in: Circle())
-                        .overlay(Circle().stroke(Theme.brass.opacity(0.55), lineWidth: 1))
-                    Text(label).font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(1)
-                        .foregroundStyle(index == step ? Theme.cream : Theme.muted)
                 }
-                if index < 2 { Rectangle().fill(Theme.line).frame(width: 24, height: 1) }
             }
-        }.accessibilityLabel("Step \(step + 1) of 3")
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

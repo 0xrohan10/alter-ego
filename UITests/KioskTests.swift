@@ -1,6 +1,29 @@
 import XCTest
 
 final class KioskTests: XCTestCase {
+    @MainActor func testPortraitAndLandscapeKeyboardKeepActionVisible() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        screenshot("Portrait welcome", app: app)
+        let name = app.textFields["First name"]
+        name.tap(); name.typeText("Alex")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(app.buttons["Next"].frame.maxY, app.keyboards.firstMatch.frame.minY)
+        screenshot("Portrait keyboard", app: app)
+        XCUIDevice.shared.orientation = .faceUp
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(app.buttons["Next"].frame.maxY, app.keyboards.firstMatch.frame.minY)
+        screenshot("Landscape keyboard", app: app)
+        app.terminate(); app.launch()
+        screenshot("Landscape welcome", app: app)
+    }
     @MainActor func testTestModeSurvivesRelaunchAndCanBeTurnedOff() {
         let app = XCUIApplication()
         app.launch()
@@ -89,6 +112,7 @@ final class KioskTests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["Paste your OpenAI API key"].exists)
         reveal(app.buttons["Choose printer"], in: app)
         XCTAssertTrue(app.buttons["Choose printer"].exists)
+        reveal(app.buttons["Test print"], in: app)
         XCTAssertFalse(app.buttons["Test print"].isEnabled)
         app.buttons["Done"].tap()
         XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 5))
@@ -102,5 +126,10 @@ final class KioskTests: XCTestCase {
     }
     private func waitForValue(_ value: String, of element: XCUIElement) -> Bool {
         XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)], timeout: 5) == .completed
+    }
+    @MainActor private func screenshot(_ name: String, app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
