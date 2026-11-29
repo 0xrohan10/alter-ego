@@ -6,7 +6,9 @@ The app runs on the iPad without a backend. It uses SwiftUI, AVFoundation, on-de
 
 The app is not yet ready for the event. See [VALIDATION.md](VALIDATION.md) for completed checks and the remaining device tests.
 
-The guest interface centers the current input on an animated night sky. It has no app-name hero or marketing text. The stars animate while the guest interface is visible, regardless of Reduce Motion. See [DESIGN.md](DESIGN.md) for the design decisions and reference review.
+Guests enter their details over an animated night sky. The screen has no app title or marketing text. The stars ignore Reduce Motion. [DESIGN.md](DESIGN.md) records the design choices and sources.
+
+After submission, the app resets the form and shows a confirmation for three seconds. "Next guest" dismisses it sooner. Generation and printing continue in the background.
 
 ## Install from the Mac
 
@@ -38,7 +40,6 @@ The CLI requires macOS 13 or newer and Xcode's Swift toolchain.
 
 ```sh
 cd Core
-swift test
 swift run alter-ego generate \
   --name Alex \
   --fact 'I collect mechanical watches' \
@@ -67,7 +68,9 @@ The CLI saves the input selfie, concept, image prompt, artwork, JPEG card, PDF a
 
 The default text model is `gpt-6-luna` with `service_tier: "fast"` and `reasoning.effort: "none"`. Fast processing is a request setting, not a separate model ID. The default image model is `gpt-image-2.6-flare`, with medium quality and complexity.
 
-The prompts turn each fact into a visual joke. They ask for impossible inventions, changes of scale and small supporting jokes while preserving the guest's face. The images use a mid-century illustration style with small Christmas details. Names, titles and card layout come from Core Graphics, not the image model.
+The prompts ask for one visual joke that keeps the guest's role and face recognizable. They request a traditional oil portrait with warm light, a dark background and visible brushwork. Christmas decoration is optional and limited to one small detail.
+
+The text model supplies a short character title, not an image description. Core Graphics typesets the guest's name and that title on the card. The image model paints the artwork without text.
 
 Prompt changes affect new generations. Retrying a job reuses its saved concept and artwork. It does not redraw an existing image.
 
@@ -88,7 +91,7 @@ The app saves an atomic `job.json` manifest and intermediate files under Applica
 
 UIKit displays a system print progress indicator. Test whether it interferes with successive check-ins on the actual iPad.
 
-The app stops after 90 generation attempts. This limits attempts, not spending. Set spending alerts for the API project. A damaged manifest or storage error stops new work so the app does not repeat uncertain operations.
+There is no total generation limit. A damaged manifest or storage error stops new work so the app does not repeat uncertain operations.
 
 ## USB printing fallback
 
@@ -108,7 +111,7 @@ Use an event-specific API key and revoke it after the party. Remove it from Sett
 
 ## Before the party
 
-Complete the [physical acceptance checklist](VALIDATION.md#remaining-device-checks). Bring RP-108 supplies, lanyards, the iPad charger and stand, printer power and the Mac USB fallback.
+Complete the [device checks](VALIDATION.md#remaining-device-checks). Bring RP-108 supplies, lanyards, the iPad charger and stand, printer power, a MacBook and a USB cable.
 
 ## References
 

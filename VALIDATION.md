@@ -16,22 +16,16 @@ Environment used Xcode 27.2, Swift 6.4.2 and macOS.
 | Signed Release build for iPad | Passed for the connected iPad Air 11-inch. Signing uses a local command-line team setting. The public project does not contain a personal team ID. |
 | Direct installation | The updated signed build installed and launched on the physical iPad on 29 November. This did not test camera capture, speech or live generation. |
 | Signing expiry | The current provisioning profile expires on 6 December 2026 at 05:10:37 UTC. Rebuild and reinstall close enough to the party that the profile remains valid that night. |
-| CLI rendering | The offline CLI generated the updated card, and its layout was inspected. Tests verify 1200 × 1776 pixels, about 304.8 dpi and one PDF page of 100 × 148 mm. The CLI stage and re-render commands were also exercised on 25 November. |
+| CLI rendering | The offline CLI generated a card for layout review. Earlier tests verified 1200 × 1776 pixels, about 304.8 dpi and one PDF page of 100 × 148 mm. The CLI stage and re-render commands were also exercised on 25 November. |
 | Visual review | Astra reviewed the earlier source and offline card. The current copy removes expedition and crew labels. Live image quality with the revised prompts has not been evaluated. |
 
-The guest-first night-sky redesign also received Astra's screenshot review. The review found no portrait layout blockers. The landscape UI test verifies actual window rotation and checks the next button against the keyboard frame. An older 11-inch simulator did not rotate during the test; the fresh 13-inch simulator did.
+Astra reviewed screenshots of the night-sky design and found no portrait layout problems. The landscape test confirmed rotation and checked that the next button stayed above the keyboard. The older 11-inch simulator did not rotate, so the test used a fresh 13-inch simulator.
 
-Input text has a calculated contrast ratio of 16.1:1 against the opaque writing surface. The enabled action has white text or an icon at 6.3:1 against its blue background. These calculations do not replace on-device checks of Dynamic Type, VoiceOver and motion.
+The earlier design used white input panels. The current design uses light text and underlined inputs directly on the sky. Stars now have random, fixed positions with independent twinkling and an occasional shooting star, rather than a sliding pattern.
 
-Run simulator tests from the repository root:
+The sky now uses an explicit frame loop instead of `TimelineView`. Before the latest nebula changes, two consecutive iPad screenshots, about 0.4 seconds apart, showed changes in the star region. A later screenshot confirmed the nebula's appearance. Device screen recording was unavailable, so these captures do not verify smooth playback.
 
-```sh
-xcodebuild -project AlterEgo.xcodeproj -scheme AlterEgo \
-  -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' \
-  -parallel-testing-enabled NO test
-```
-
-Use a dedicated simulator with no event key or printer selected. The credential test skips if a key already exists. It never replaces a stored event key. Keep simulator signing enabled. Unsigned builds returned Keychain error `-34018`.
+The user requested removal of automated tests and their targets. The results above record earlier runs. The app still has Test mode.
 
 ## API checks
 
@@ -41,7 +35,7 @@ The official documentation confirmed the request fields on 25 November:
 - [Responses create](https://developers.openai.com/api/reference/resources/responses/methods/create) supports `service_tier: "fast"`, `store: false` and a strict JSON schema in `text.format`.
 - [Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare) and [image edits](https://developers.openai.com/api/reference/resources/images/methods/edit) support `gpt-image-2.6-flare`, multipart `image[]`, `1024x1536`, medium quality and complexity, JPEG output and `n=1`. The app reads the base64 image and records usage. It does not send `input_fidelity` or `response_format`.
 
-Mock HTTP tests check requests and responses without contacting OpenAI. These tests do not prove account access, model behavior or image quality.
+The former mock HTTP tests checked requests and responses without contacting OpenAI. Those results do not prove account access, model behavior or image quality.
 
 ## Camera and printing checks
 
@@ -60,4 +54,4 @@ Apple's [direct-print API](https://developer.apple.com/documentation/uikit/uipri
 - [ ] Submit at least eight guests quickly, then rehearse about 60 jobs. Check the three-generation limit, serial printing, immediate guest reset and system print UI.
 - [ ] Refill paper, disconnect Wi-Fi and force-quit during generation and printing. Check recovery and manual review. Exercise USB export, physical reconciliation and return to AirPrint.
 
-Unit tests do not replace the device rehearsal. Prepare the venue network and supplies, then revoke the API key and delete private files after the party.
+Rehearse on the event iPad and printer. Prepare the venue network and supplies. After the party, revoke the API key and delete private files.
