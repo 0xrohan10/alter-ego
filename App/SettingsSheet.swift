@@ -26,7 +26,6 @@ import AlterEgoCore
                     SecureField("Paste your OpenAI API key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Save key") { manager.configureKey(key); key = "" }.disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if manager.keyConfigured { Button("Remove key", role: .destructive) { confirmRemove = true } }
-                    Text("\(manager.generationAttempts)/90 generation attempts").font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Printer") {
                     Text(manager.printerName)

@@ -20,12 +20,10 @@ import AlterEgoCore
     private var foreground = true
     private let printService = PrintService()
     private let generationLimit = 3
-    private let attemptLimit = 90
     private let defaults = UserDefaults.standard
-    var generationAttempts: Int { jobs.reduce(0) { $0 + $1.generationAttempts } }
     var outstandingCount: Int { jobs.filter { !($0.isTest && $0.generation == .ready) && $0.generation != .cancelled && $0.printing != .printed && $0.printing != .submitted && $0.printing != .cancelled }.count }
     var pendingPrintCount: Int { jobs.filter { $0.generation == .ready && [.queued,.failed,.needsReview].contains($0.printing) }.count }
-    var canSubmit: Bool { keyConfigured && storageProblem == nil && generationAttempts + jobs.filter { $0.generation == .queued }.count < attemptLimit }
+    var canSubmit: Bool { keyConfigured && storageProblem == nil }
     var printerConfigured: Bool { printerURL != nil }
 
     init() {
@@ -92,7 +90,7 @@ import AlterEgoCore
     }
     func add(name: String, fact: String, selfie: Data) throws -> GuestJob {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines), f = fact.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSubmit, let store else { throw AlterEgoError.invalid(storageProblem ?? "Add the API key or check the generation limit in Settings.") }
+        guard canSubmit, let store else { throw AlterEgoError.invalid(storageProblem ?? "Add the API key in Settings.") }
         guard !n.isEmpty, n.count <= 40, !f.isEmpty, f.count <= 600, !selfie.isEmpty else { throw AlterEgoError.invalid("Please enter a name, a fact, and take a selfie.") }
         let job = GuestJob(number: (jobs.map(\.number).max() ?? 0) + 1, name: n, fact: f, isTest: testMode)
         try store.create(job, selfie: selfie); jobs.append(job); pump(); return job
@@ -106,7 +104,6 @@ import AlterEgoCore
         guard foreground, storageProblem == nil, let store else { return }
         if let key, !key.isEmpty {
             for var job in QueuePolicy.nextGeneration(jobs, active: active.count, limit: generationLimit) {
-                guard generationAttempts < attemptLimit else { break }
                 job.generation = .generating; job.generationError = nil; job.generationAttempts += 1
                 guard update(job) else { break }
                 active.insert(job.id)
@@ -152,7 +149,7 @@ import AlterEgoCore
         Task { @MainActor [weak self] in try? await Task.sleep(nanoseconds: 500_000_000); self?.pump() }
     }
     func retryGeneration(_ id: UUID) {
-        guard generationAttempts < attemptLimit, var job = jobs.first(where: { $0.id == id }), job.generation == .failed else { return }
+        guard var job = jobs.first(where: { $0.id == id }), job.generation == .failed else { return }
         job.generation = .queued; job.generationError = nil; if update(job) { pump() }
     }
     func cancelGeneration(_ id: UUID) {
